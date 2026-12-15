@@ -67,6 +67,12 @@
   input { width: 100%; font: inherit; font-size: 16px; padding: 12px; border-radius: 12px;
     border: 1px solid var(--line); background: #fff; color: var(--ink); }
   input:focus { outline: 2px solid var(--wood); border-color: transparent; }
+  .stepper { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+  .stepper button { width: 52px; height: 52px; border-radius: 14px; border: 1px solid var(--line); background: #fff;
+    font-size: 26px; color: var(--wood); cursor: pointer; }
+  .stepper button:disabled { opacity: .3; }
+  .stepper .n { flex: 1; text-align: center; font-size: 30px; font-weight: 700; }
+  .stepper .n small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
   details summary { cursor: pointer; font-weight: 600; list-style: none; }
   details summary::-webkit-details-marker { display: none; }
   details summary::after { content: " ›"; color: var(--muted); }
@@ -107,12 +113,16 @@
   <div class="card">
     <ol class="steps">
       <li>Выберите свободный день в календаре.</li>
-      <li>Укажите ФИО и нажмите «Забронировать».</li>
+      <li>Укажите количество человек и нажмите «Забронировать».</li>
       <li>Сохраните код отмены — он понадобится, если планы изменятся.</li>
     </ol>
     <div class="keys" style="margin-top:10px">
       <div>🔑</div>
       <div id="keysInfo">Ключи от сауны в выбранный день будут храниться у охраны на КПП. Заберите их там.</div>
+    </div>
+    <div class="keys" style="margin-top:8px">
+      <div>📖</div>
+      <div id="journalInfo">ФИО всех, кто пришёл в сауну, запишите в журнал — он лежит в сауне.</div>
     </div>
   </div>
 
@@ -158,9 +168,9 @@
   var MONTHS = ['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
   var MONTHS_GEN = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
   var DOW_FULL = ['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
-  var LS_KEY = 'sauna_bookings_v1', LS_FIO = 'sauna_fio_v1';
+  var LS_KEY = 'sauna_bookings_v1';
 
-  var state = { today: null, maxDate: null, busy: {}, view: null, keysInfo: '' };
+  var state = { today: null, maxDate: null, busy: {}, view: null, keysInfo: '', journalInfo: '', maxPeople: 10 };
   var $ = function (id) { return document.getElementById(id); };
 
   /* ---- связь с сервером ---- */
@@ -263,6 +273,8 @@
       state.today = c.today; state.maxDate = c.maxDate; state.keysInfo = c.keysInfo || '';
       state.busy = {}; c.busy.forEach(function (d) { state.busy[d] = true; });
       if (state.keysInfo) $('keysInfo').textContent = state.keysInfo;
+      if (c.journalInfo) { state.journalInfo = c.journalInfo; $('journalInfo').textContent = c.journalInfo; }
+      if (c.maxPeople) state.maxPeople = c.maxPeople;
       if (!state.view) { var t = parts(c.today); state.view = { y: t.y, m: t.m }; }
       render();
     }).catch(function (e) {
@@ -276,31 +288,43 @@
     openSheet(
       '<h3>' + esc(human(date)) + '</h3>' +
       '<div class="muted">Бронь на весь день</div>' +
-      '<label for="fio">Фамилия, имя, отчество</label>' +
-      '<input id="fio" autocomplete="name" maxlength="100" placeholder="Иванов Иван Иванович" value="' + esc(lsGet(LS_FIO, '')) + '">' +
-      '<div class="hint">ФИО видит только заведующий хозяйством. Другие видят лишь, что день занят.</div>' +
+      '<label>Сколько человек придёт</label>' +
+      '<div class="stepper"><button id="pMinus" aria-label="Меньше">−</button>' +
+      '<div class="n"><span id="pN">1</span><small id="pW">человек</small></div>' +
+      '<button id="pPlus" aria-label="Больше">+</button></div>' +
       '<div class="row"><button class="btn ghost" id="bCancel">Назад</button><button class="btn" id="bOk">Забронировать</button></div>'
     );
+    var n = 1;
+    function upd() {
+      $('pN').textContent = n; $('pW').textContent = peopleWord(n);
+      $('pMinus').disabled = n <= 1; $('pPlus').disabled = n >= state.maxPeople;
+    }
+    $('pMinus').onclick = function () { if (n > 1) { n--; upd(); } };
+    $('pPlus').onclick = function () { if (n < state.maxPeople) { n++; upd(); } };
+    upd();
     $('bCancel').onclick = closeSheet;
-    $('bOk').onclick = function () { doBook(date); };
+    $('bOk').onclick = function () { doBook(date, n); };
   }
 
-  function doBook(date) {
-    var fio = $('fio').value.trim();
-    if ((fio.match(/[A-Za-zА-Яа-яЁё]/g) || []).length < 3) { toast('Укажите ФИО', true); $('fio').focus(); return; }
+  function peopleWord(n) {
+    var a = n % 10, b = n % 100;
+    return (a >= 2 && a <= 4 && (b < 12 || b > 14)) ? 'человека' : 'человек';
+  }
+
+  function doBook(date, people) {
     var btn = $('bOk'); btn.disabled = true; btn.textContent = 'Сохраняю…';
-    api('book', date, fio).then(function (r) {
+    api('book', date, people).then(function (r) {
       if (!r.ok) {
         toast(r.error, true); closeSheet(); return load(true);
       }
-      lsSet(LS_FIO, fio);
-      var list = myList(); list.push({ id: r.id, code: r.code, date: r.date }); lsSet(LS_KEY, list);
+      var list = myList(); list.push({ id: r.id, code: r.code, date: r.date, people: people }); lsSet(LS_KEY, list);
       state.busy[r.date] = true; render(); renderMine();
       openSheet(
         '<div class="ok-icon">✓</div>' +
         '<h3 class="center">Сауна забронирована</h3>' +
-        '<div class="center muted" style="margin-bottom:12px">' + esc(human(r.date)) + '</div>' +
+        '<div class="center muted" style="margin-bottom:12px">' + esc(human(r.date)) + ' · ' + people + ' ' + peopleWord(people) + '</div>' +
         '<div class="keys"><div>🔑</div><div><b>Где взять ключи</b>' + esc(r.keysInfo || state.keysInfo) + '</div></div>' +
+        '<div class="keys" style="margin-top:8px"><div>📖</div><div><b>Журнал в сауне</b>' + esc(r.journalInfo || state.journalInfo || $('journalInfo').textContent) + '</div></div>' +
         '<label>Код отмены брони</label>' +
         '<div class="code">' + esc(r.code) + '</div>' +
         '<div class="hint center">Сделайте скриншот. С этого телефона бронь можно отменить в разделе «Мои брони», с другого — по дате и коду.</div>' +
@@ -319,7 +343,7 @@
     $('mineCard').style.display = list.length ? '' : 'none';
     $('mineList').innerHTML = list.map(function (b) {
       return '<div class="item"><div><div class="d">' + esc(human(b.date)) + '</div>' +
-        '<div class="c">Код отмены: ' + esc(b.code) + '</div></div>' +
+        '<div class="c">' + (b.people ? b.people + ' ' + peopleWord(b.people) + ' · ' : '') + 'код отмены: ' + esc(b.code) + '</div></div>' +
         '<button class="btn small danger" data-id="' + esc(b.id) + '">Отменить</button></div>';
     }).join('');
   }
