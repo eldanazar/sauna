@@ -122,7 +122,7 @@
     </div>
     <div class="keys" style="margin-top:8px">
       <div>📖</div>
-      <div id="journalInfo">ФИО всех, кто пришёл в сауну, запишите в журнал — он лежит в сауне.</div>
+      <div id="journalInfo">Не забудьте записать ФИО в бумажный журнал.</div>
     </div>
   </div>
 
@@ -170,7 +170,7 @@
   var DOW_FULL = ['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
   var LS_KEY = 'sauna_bookings_v1';
 
-  var state = { today: null, maxDate: null, busy: {}, view: null, keysInfo: '', journalInfo: '', maxPeople: 10 };
+  var state = { today: null, maxDate: null, busy: {}, view: null, keysInfo: '', journalInfo: '', maxPeople: 100 };
   var $ = function (id) { return document.getElementById(id); };
 
   /* ---- связь с сервером ---- */
