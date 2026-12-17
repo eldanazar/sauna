@@ -73,6 +73,14 @@
   .stepper button:disabled { opacity: .3; }
   .stepper .n { flex: 1; text-align: center; font-size: 30px; font-weight: 700; }
   .stepper .n small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+  .video-btn { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; background: #fff;
+    border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin-bottom: 12px;
+    font: inherit; color: var(--ink); cursor: pointer; }
+  .video-btn:active { background: #f1e6d8; }
+  .video-btn small { display: block; color: var(--muted); font-size: 13px; }
+  .play { width: 44px; height: 44px; border-radius: 50%; background: var(--wood); color: #fff;
+    display: grid; place-items: center; font-size: 17px; flex: none; padding-left: 3px; }
+  video { width: 100%; border-radius: 12px; background: #000; display: block; margin-top: 10px; }
   details summary { cursor: pointer; font-weight: 600; list-style: none; }
   details summary::-webkit-details-marker { display: none; }
   details summary::after { content: " ›"; color: var(--muted); }
@@ -126,6 +134,11 @@
     </div>
   </div>
 
+  <button class="video-btn" id="videoBtn">
+    <span class="play">▶</span>
+    <span><b>Как включить и выключить сауну</b><small>Видеоинструкция, 1 минута</small></span>
+  </button>
+
   <div class="card">
     <div class="cal-head">
       <button class="nav" id="prev" aria-label="Предыдущий месяц">‹</button>
@@ -169,6 +182,8 @@
   var MONTHS_GEN = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
   var DOW_FULL = ['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
   var LS_KEY = 'sauna_bookings_v1';
+  var VIDEO_URL = 'https://eldanazar.github.io/sauna/video/sauna.mp4';
+  var VIDEO_POSTER = 'https://eldanazar.github.io/sauna/video/poster.jpg';
 
   var state = { today: null, maxDate: null, busy: {}, view: null, keysInfo: '', journalInfo: '', maxPeople: 100 };
   var $ = function (id) { return document.getElementById(id); };
@@ -222,7 +237,19 @@
   }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function openSheet(html) { $('sheet').innerHTML = html; $('overlay').classList.add('show'); }
-  function closeSheet() { $('overlay').classList.remove('show'); }
+  function closeSheet() {
+    var v = $('sheet').querySelector('video'); if (v) v.pause();
+    $('overlay').classList.remove('show');
+  }
+  function openVideo() {
+    openSheet(
+      '<h3>Как включить и выключить сауну</h3>' +
+      '<video controls playsinline preload="metadata" poster="' + VIDEO_POSTER + '" src="' + VIDEO_URL + '"></video>' +
+      '<div class="row"><button class="btn ghost" id="vClose">Закрыть</button></div>'
+    );
+    $('vClose').onclick = closeSheet;
+  }
+  $('videoBtn').addEventListener('click', openVideo);
   $('overlay').addEventListener('click', function (e) { if (e.target === this) closeSheet(); });
 
   /* ---- календарь ---- */
@@ -325,12 +352,14 @@
         '<div class="center muted" style="margin-bottom:12px">' + esc(human(r.date)) + ' · ' + people + ' ' + peopleWord(people) + '</div>' +
         '<div class="keys"><div>🔑</div><div><b>Где взять ключи</b>' + esc(r.keysInfo || state.keysInfo) + '</div></div>' +
         '<div class="keys" style="margin-top:8px"><div>📖</div><div><b>Журнал в сауне</b>' + esc(r.journalInfo || state.journalInfo || $('journalInfo').textContent) + '</div></div>' +
+        '<button class="btn ghost" id="vid2" style="margin-top:10px">▶ Видео: как включить сауну</button>' +
         '<label>Код отмены брони</label>' +
         '<div class="code">' + esc(r.code) + '</div>' +
         '<div class="hint center">Сделайте скриншот. С этого телефона бронь можно отменить в разделе «Мои брони», с другого — по дате и коду.</div>' +
         '<div class="row"><button class="btn" id="done">Готово</button></div>'
       );
       $('done').onclick = closeSheet;
+      $('vid2').onclick = openVideo;
     }).catch(function (e) {
       btn.disabled = false; btn.textContent = 'Забронировать'; toast(e.message, true);
     });
